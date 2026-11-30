@@ -60,6 +60,48 @@ test("pickAccountWindow：codearts 取「总积分」窗口", () => {
   assert.equal(w.limit, 4600);
 });
 
+test("pickAccountWindow：qoder-team 取 Total credits，不与 Add-on 叠加", () => {
+  const account = {
+    provider: "qoder-team",
+    windows: [
+      { name: "Total credits", used: 25, remaining: 75, limit: 1200, unit: "credits" },
+      { name: "Credits", used: 25, remaining: 75, limit: 800, unit: "credits" },
+      { name: "Add-on credits", used: 0, remaining: 100, limit: 400, unit: "credits" },
+    ],
+  };
+  const w = pickAccountWindow(account);
+  // Total 已含 Credits + Add-on，不能再相加；used 是百分比且无 amount → 绝对已用 = 1200 × 25%
+  assert.equal(w.limit, 1200);
+  assert.equal(w.used, 300);
+});
+
+test("pickAccountWindow：qoder-team 缺 Total credits 时回退 Credits", () => {
+  const account = {
+    provider: "qoder-team",
+    windows: [{ name: "Credits", used: 12.5, remaining: 87.5, limit: 800, unit: "credits" }],
+  };
+  const w = pickAccountWindow(account);
+  assert.equal(w.limit, 800);
+  assert.equal(w.used, 100);
+});
+
+test("pickAccountWindow：qoder-team 窗口缺 limit 返回 null，保留网关原文", () => {
+  const account = {
+    provider: "qoder-team",
+    windows: [{ name: "Credits", used: 100, remaining: 0, display: "no credits left" }],
+  };
+  assert.equal(pickAccountWindow(account), null);
+  const board = buildQuotaBoard({ data: [account] });
+  const row = board.providers[0].accounts[0];
+  // 「不知道」不写成 0：总量/已用保持 null
+  assert.equal(row.limit, null);
+  assert.equal(row.used, null);
+  assert.equal(row.note, "no credits left");
+  // 不计入供应商汇总
+  assert.equal(board.providers[0].limit, 0);
+  assert.equal(board.providers[0].unresolvable, 1);
+});
+
 test("pickAccountWindow：qwenwork 从 balance 文字解析", () => {
   const account = { provider: "qwenwork", windows: [], balance: "400 credits (monthly 100 · long-term 300)" };
   const w = pickAccountWindow(account);

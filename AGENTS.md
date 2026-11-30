@@ -213,6 +213,7 @@ for a in [x for x in d if x['provider']==p][:2]:
 | `raccoon` | **忽略 `Daily pool`** |
 | `codearts` | `总积分` 窗口（已含基础+赠送，**不叠加**另外两个窗口） |
 | `qwenwork` | 从 `balance` 文字解析：总量 = monthly + long-term，已用 = 总量 − 剩余 |
+| `qoder-team` | `Total credits` 窗口（已含 `Credits` + `Add-on credits`，**不叠加**；缺 `Total` 时回退 `Credits`；窗口缺 `limit` 时显示网关原文、不计入汇总） |
 
 ### 第 3 步：加单测
 
@@ -251,6 +252,7 @@ PORT=3501 node lib/server.mjs   # 起服务
 | 模型的合并 | 网关 `models` 数组按「模型×账号」拆分，**必须按模型名二次合并** | `usage.mjs` `summarizeGateway()` |
 | 最近请求时间 | 额度接口没有该字段，用 `usage.jsonl` 的 `providerAccount` 匹配额度接口的 `user` | `usage.mjs` `readLastSeen()` |
 | 自定义区间的费用 | `usage.jsonl` 不记单价 → `cost` 为 `null`，显示 `—` | `usage.mjs` `finish()` |
+| 缺 `limit` 的窗口 | 总量/已用保持 `null`，显示网关原文（`windows[].display`）并计入 `unresolvable`，不参与供应商汇总；**禁止补 0** | `quota.mjs` `accountRow()` |
 | 时间范围 | `today` / `7d` / `30d` / `all` 走网关；`custom` 读 `usage.jsonl` | `lib/server.mjs` `/api/usage` |
 
 ---
@@ -265,7 +267,7 @@ node --test
 
 （`node --test` 会自动发现 `test/` 下所有 `*.test.mjs`，新增用例文件无需改配置。）
 
-期望：**全部通过（当前 26 条）**。新增功能必须带来新用例；修 bug 必须先写一条能复现的用例。
+期望：**全部通过（当前 30 条）**。新增功能必须带来新用例；修 bug 必须先写一条能复现的用例。
 
 CI（`.github/workflows/test.yml`）在每次 push / PR 时自动跑同一命令，红了不允许合并。
 

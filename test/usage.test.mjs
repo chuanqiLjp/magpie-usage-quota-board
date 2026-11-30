@@ -10,7 +10,14 @@ import {
   totalOf,
   readUsageRows,
   usageJsonlPath,
+  providerName,
 } from "../lib/usage.mjs";
+
+test("providerName：qoder-team 显示为 Qoder Teams", () => {
+  assert.equal(providerName("qoder-team"), "Qoder Teams");
+  // 未收录的 id 仍回退原始 id，不能变成 unknown
+  assert.equal(providerName("provider-x"), "provider-x");
+});
 
 function gwItem(over = {}) {
   return {
