@@ -170,14 +170,23 @@
     return toLocalInput(d);
   };
 
+  // ---- 错误条：显示原因，并在可重试时给一个按钮（服务中途重启后不必去翻顶部刷新） ----
+  function setError(boxId, message, retry) {
+    const box = $(boxId);
+    box.querySelector(".msg").textContent = message;
+    const btn = box.querySelector(".retry");
+    btn.classList.toggle("hidden", !retry);
+    if (retry) btn.onclick = retry;
+    box.classList.remove("hidden");
+  }
+
   async function loadUsage() {
     const body = { dim: state.dim, period: state.period };
     if (state.period === "custom") {
       body.from = $("range-from").value || state.from;
       body.to = $("range-to").value || state.to;
       if (!body.from || !body.to) {
-        $("usage-error").textContent = "请先选择开始和结束时间（精确到时分）";
-        $("usage-error").classList.remove("hidden");
+        setError("usage-error", "请先选择开始和结束时间（精确到时分）", null);
         return;
       }
     }
@@ -187,8 +196,7 @@
       renderUsage(data);
     } catch (error) {
       if (error.status === 401) return relogin();
-      $("usage-error").textContent = `读取失败：${error.message}`;
-      $("usage-error").classList.remove("hidden");
+      setError("usage-error", `读取失败：${error.message}`, loadUsage);
     }
   }
 
@@ -250,8 +258,7 @@
       renderBoard(board);
     } catch (error) {
       if (error.status === 401) return relogin();
-      $("quota-error").textContent = `读取失败：${error.message}`;
-      $("quota-error").classList.remove("hidden");
+      setError("quota-error", `读取失败：${error.message}`, loadQuota);
     }
   }
 

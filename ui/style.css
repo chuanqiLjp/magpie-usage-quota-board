@@ -85,7 +85,12 @@ select {
   background: #fdecea;
   color: var(--danger);
   font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
+.error .msg { flex: 1; }
+.error .retry { flex: 0 0 auto; padding: 3px 10px; }
 
 /* 用量表 */
 .usage-table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 8px; overflow: hidden; }

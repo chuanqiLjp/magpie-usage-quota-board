@@ -73,6 +73,7 @@
 | **禁止删掉任何响应上的 CORS 头**（`send()` 里统一注入） | 沙盒页面是 opaque origin（`Origin: null`），只给预检加头会导致页面 `Failed to fetch`。 |
 | **禁止放宽监听地址到 `0.0.0.0`** | 只允许 `127.0.0.1`，避免局域网暴露账号额度数据。 |
 | **禁止去掉 token 校验或 Host/Origin 校验** | 见 `lib/server.mjs` 的 `pageToken` / `hostAllowed` / `originAllowed`。 |
+| **禁止把服务句柄只放在模块作用域变量里** | Magpie 热重载插件时会重新 import 模块，旧模块被丢弃后 `http.Server` 失去引用会被回收、端口关闭，页面随后永久 `Failed to fetch`。句柄必须挂在 `globalThis[Symbol.for(...)]` 上（见 `index.mjs` 与 docs 踩坑 9）。 |
 | **禁止把 token 打进日志**（完整值） | 只能打前 8 位，见现有实现。 |
 | **禁止写 Magpie 的配置文件**（`providers.json`、`settings.json`、`plugins.json`） | 本插件只读。安装/卸载由用户执行 `magpie plugin add/remove`。 |
 
