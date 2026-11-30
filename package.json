@@ -42,16 +42,16 @@
   },
   "homepage": "https://github.com/chuanqiLjp/magpie-usage-quota-board#readme",
   "magpie": {
-    "name": "用量与额度看板 / Usage & Quota board",
+    "name": "用量额度汇总",
     "summary": {
-      "en": "A sidebar page: usage by model/provider/account/harness with a custom time range, plus a provider->account quota board with totals, used, remaining, progress bars and last request time.",
-      "zh": "侧边栏页面：用量按模型/供应商/账号/Harness 汇总（支持自定义精确到时分），以及供应商→账号两级额度看板（总量/已用/未使用/进度条/最近请求）。"
+      "en": "Quotas for all providers: total, remaining and usable. Usage by model/provider/account/harness (today, 7d, 30d, custom to the minute); a provider→account quota board with totals, used, remaining, progress bars and last request. Read-only local data, no network, no config changes.",
+      "zh": "查看所有供应商总额度、剩余额度、可用额度。用量按模型/供应商/账号/Harness 汇总（今天/7天/30天/自定义到时分）；额度两级看板：供应商→账号，总量/已用/未使用/进度条/最近请求。只读本地数据，不联网、不改配置。"
     },
     "page": {
-      "title": "Usage & quota board",
+      "title": "Usage & quota summary",
       "titles": {
-        "en": "Usage & quota board",
-        "zh": "用量与额度看板",
+        "en": "Usage & quota summary",
+        "zh": "用量额度汇总",
         "ja": "使用量とクォータ"
       },
       "file": "page/index.html",

@@ -309,7 +309,7 @@ curl -s -o /dev/null -w "路径穿越: %{http_code}\n"        http://127.0.0.1:3
 
 ```bash
 magpie plugin add .          # 就地加载当前目录
-# 到 Magpie 窗口 → 侧边栏「用量与额度看板」
+# 到 Magpie 窗口 → 侧边栏「用量额度汇总」
 ```
 
 验收清单：
@@ -345,7 +345,7 @@ magpie log -n 100 | grep usage-quota-board
 2. 该条目登记的本地服务端口上 `/healthz` 返回 `{"ok":true,"service":"magpie-usage-quota-board"}`
 3. `magpie log -n 200 | grep usage-quota-board` 里该次启动**没有**报错行（无 `error` / `EADDRINUSE` / 异常堆栈）
 
-三项满足后，告知用户「已生效，请到 Magpie 窗口 → 侧边栏『用量与额度看板』核验」，然后再提问核验结论。
+三项满足后，告知用户「已生效，请到 Magpie 窗口 → 侧边栏『用量额度汇总』核验」，然后再提问核验结论。
 
 ---
 

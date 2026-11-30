@@ -1,4 +1,4 @@
-/* 用量与额度看板 —— 尽量沿用 magpie 的 --magpie-* 变量，缺失时用后备值 */
+/* 用量额度汇总 —— 尽量沿用 magpie 的 --magpie-* 变量，缺失时用后备值 */
 :root {
   --bg: var(--magpie-bg, #f7f8fa);
   --fg: var(--magpie-fg, #222);
