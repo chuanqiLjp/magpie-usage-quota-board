@@ -109,3 +109,27 @@ test("模块被重新 import（Magpie 热重载）后复用同一服务，端口
     await first.stopServer();
   }
 });
+
+test("守护：服务被关掉后会在数秒内自动重建", async () => {
+  const { default: plugin, stopServer } = await import("../index.mjs");
+  const port = await freePort();
+  try {
+    await plugin.server({}, { port });
+    const st = globalThis[Symbol.for("magpie-usage-quota-board.service")];
+    // 模拟宿主重载插件：服务被关闭、引用被丢弃，但进程和已打开的页面都还在
+    await new Promise((r) => st.server.close(r));
+    st.server = null;
+    let restored = false;
+    for (let i = 0; i < 20; i++) {
+      await sleep(500);
+      const health = await probeHealth(port);
+      if (health?.service === SERVICE) {
+        restored = true;
+        break;
+      }
+    }
+    assert.ok(restored, "守护应在数秒内把服务重建起来（否则页面会一直 Failed to fetch）");
+  } finally {
+    await stopServer();
+  }
+});

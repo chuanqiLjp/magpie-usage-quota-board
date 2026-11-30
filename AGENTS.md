@@ -73,7 +73,7 @@
 | **禁止删掉任何响应上的 CORS 头**（`send()` 里统一注入） | 沙盒页面是 opaque origin（`Origin: null`），只给预检加头会导致页面 `Failed to fetch`。 |
 | **禁止放宽监听地址到 `0.0.0.0`** | 只允许 `127.0.0.1`，避免局域网暴露账号额度数据。 |
 | **禁止去掉 token 校验或 Host/Origin 校验** | 见 `lib/server.mjs` 的 `pageToken` / `hostAllowed` / `originAllowed`。 |
-| **禁止把服务句柄只放在模块作用域变量里** | Magpie 热重载插件时会重新 import 模块，旧模块被丢弃后 `http.Server` 失去引用会被回收、端口关闭，页面随后永久 `Failed to fetch`。句柄必须挂在 `globalThis[Symbol.for(...)]` 上（见 `index.mjs` 与 docs 踩坑 9）。 |
+| **禁止只把服务句柄放在模块作用域变量里** | Magpie 热重载/卸载插件模块时会把该模块创建的服务一起关掉：句柄只放模块变量会被回收，页面随后永久 `Failed to fetch`。句柄必须挂 `globalThis[Symbol.for(...)]`，**并且**配一个守护定时器（服务不在就按上次端口重建），见 `index.mjs` 与 docs 踩坑 9。 |
 | **禁止把 token 打进日志**（完整值） | 只能打前 8 位，见现有实现。 |
 | **禁止写 Magpie 的配置文件**（`providers.json`、`settings.json`、`plugins.json`） | 本插件只读。安装/卸载由用户执行 `magpie plugin add/remove`。 |
 
@@ -268,7 +268,7 @@ node --test
 
 （`node --test` 会自动发现 `test/` 下所有 `*.test.mjs`，新增用例文件无需改配置。）
 
-期望：**全部通过（当前 30 条）**。新增功能必须带来新用例；修 bug 必须先写一条能复现的用例。
+期望：**全部通过（当前 37 条）**。新增功能必须带来新用例；修 bug 必须先写一条能复现的用例。
 
 CI（`.github/workflows/test.yml`）在每次 push / PR 时自动跑同一命令，红了不允许合并。
 
@@ -427,8 +427,8 @@ git push origin main --tags
 
 ### 版本号规则
 
-- 版本号在 `package.json`，当前 `0.1.x`（`0.1.0` 首发）。
-- 修 bug → `0.1.x+1`；加功能 → `0.2.0`；改口径或破坏兼容 → 升次版本并在 `docs/` 说明。
+- 版本号在 `package.json`，当前 `0.2.x`（`0.1.0` 首发）。
+- 修 bug → `0.2.x+1`；加功能 → 升次版本；改口径或破坏兼容 → 升次版本并在 `docs/` 说明。
 - **发布时 `package.json` 的版本号必须与 tag 一致。**
 
 ### 分发方式

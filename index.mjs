@@ -1,26 +1,63 @@
 // magpie-usage-quota-board 的宿主部分：magpie 的 Bun 宿主加载它并询问页面服务。
 // 服务跑在宿主进程里，magpie 停止插件时它随之停止。架构参照 @magpie-community/page-usage-tree。
-import { startServer } from "./lib/server.mjs";
+import { startServer, probeHealth } from "./lib/server.mjs";
 
-// 为什么挂在 globalThis 上而不是模块变量：
-// Magpie 在插件文件/配置变化（含 `magpie plugin add .`）时会重新 import 本模块（热重载）。
-// 模块变量随旧模块一起被丢弃，旧模块里的 http server 一旦失去全部强引用，端口就会被回收
-// → 已打开的页面轮询开始「Failed to fetch」，且必须重开插件页才会再调用 server()。
-// 把服务句柄放在 globalThis，它就能活得比模块久；新模块加载时认得出「这是本进程自己的服务」
-// （同一进程、同一端口、同一 token），直接复用，端口不断。
-// 注意：这不是旧实现那种「复用别人的进程」——跨进程的端口占用仍由 startServer 等待接管。
+// 状态挂在 globalThis 上而不是模块变量里：
+// Magpie 在插件文件/配置变化时会重新 import 本模块（热重载）。模块变量随旧模块一起被丢弃，
+// 旧模块里的 http server 一旦失去全部强引用就会被回收、端口关闭 → 已打开的页面开始
+// 「Failed to fetch」，而且没有任何东西会再调用 server()。见 docs 踩坑 9。
 const KEY = Symbol.for("magpie-usage-quota-board.service");
+const SERVICE = "magpie-usage-quota-board";
+
+// 守护：宿主重载模块时会把服务一起关掉，但进程还活着、页面还开着。
+// 每 5 秒检查一次，服务没了就按上次的端口重建，最多等 3 秒旧实例退出。
+const GUARD_MS = 5000;
+const RESTORE_WAIT_MS = 3000;
 
 function state() {
-  if (!globalThis[KEY]) globalThis[KEY] = { server: null, port: null, starting: null };
+  if (!globalThis[KEY]) {
+    globalThis[KEY] = { server: null, port: null, starting: null, guard: null, restoring: false };
+  }
   return globalThis[KEY];
 }
+
+function ensureGuard() {
+  const st = state();
+  if (st.guard) return;
+  st.guard = setInterval(() => {
+    const s = state();
+    if (!s.port || s.server?.listening || s.starting || s.restoring) return;
+    s.restoring = true;
+    // 端口上已经有服务就别重建：可能是 Magpie 重启后还没退出的旧宿主（新旧共存属正常过渡），
+    // 也可能是别的程序占着端口。此时强行 startServer 只会打一堆失败日志，服务本身没坏。
+    probeHealth(s.port)
+      .then((health) => {
+        if (health) return null;
+        return startServer({ port: s.port, waitMs: RESTORE_WAIT_MS }).then((info) => {
+          s.server = info.server;
+          s.port = info.port;
+          console.log(`[${SERVICE}] service restored on http://127.0.0.1:${info.port}`);
+        });
+      })
+      .catch((error) => console.log(`[${SERVICE}] restore failed: ${error?.message || error}`))
+      .finally(() => {
+        s.restoring = false;
+      });
+  }, GUARD_MS);
+  // 不让守护定时器拦住宿主退出
+  st.guard.unref?.();
+}
+
+// 模块一被加载就守起来：即使 Magpie 重载后不再调用 server()，守护也会把服务拉回来
+ensureGuard();
 
 export default {
   id: "magpie-usage-quota-board",
   server: async (_input, options) => {
     const port = Number(options?.port) || 3499;
     const st = state();
+    st.port = port; // 让守护记住端口
+    ensureGuard();
     // 本进程已在监听：magpie 重复询问或热重载后直接返回
     if (st.server?.listening) return {};
     if (!st.starting) {
@@ -42,10 +79,14 @@ export default {
   },
 };
 
-// 关掉本进程起的服务（本地自验与单测用）。magpie 停止插件时是整个进程结束，
+// 关掉本进程起的服务与守护（本地自验与单测用）。magpie 停止插件时是整个进程结束，
 // 端口随之释放，不需要它。
 export function stopServer() {
   const st = state();
+  if (st.guard) {
+    clearInterval(st.guard);
+    st.guard = null;
+  }
   const server = st.server;
   st.server = null;
   st.starting = null;
