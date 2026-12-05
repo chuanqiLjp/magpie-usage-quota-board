@@ -19,6 +19,12 @@ test("providerName：qoder-team 显示为 Qoder Teams", () => {
   assert.equal(providerName("provider-x"), "provider-x");
 });
 
+test("providerName：autoclaw-cn 与 dumate 显示中文名", () => {
+  assert.equal(providerName("autoclaw-cn"), "AutoClaw 国内 (Zhipu)");
+  assert.equal(providerName("dumate"), "百度搭子 DuMate");
+  assert.equal(providerName("croli"), "croli");
+});
+
 function gwItem(over = {}) {
   return {
     calls: 10,

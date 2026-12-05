@@ -109,6 +109,98 @@ test("pickAccountWindow：qwenwork 从 balance 文字解析", () => {
   assert.equal(w.limit, 400);
 });
 
+test("pickAccountWindow：dumate 取 Points 窗口，已用按 limit × used% 折算", () => {
+  // Points 窗口没有 amount，used 是百分比；remaining 是占位值，不能当未使用
+  const account = {
+    provider: "dumate",
+    windows: [{ name: "Points", used: 12.5, remaining: 100, display: "187.50 / 1500.00", limit: 1500, unit: "points" }],
+  };
+  const w = pickAccountWindow(account);
+  assert.equal(w.limit, 1500);
+  assert.equal(w.used, 187.5);
+  assert.equal(w.unit, "points");
+  // buildQuotaBoard：未使用 = 总量 - 已使用，不取窗口的 remaining
+  const board = buildQuotaBoard({ data: [{ ...account, alias: "账号A", user: "user-1" }] });
+  const row = board.providers[0].accounts[0];
+  assert.equal(row.remaining, 1312.5);
+  assert.equal(board.providers[0].limit, 1500);
+});
+
+test("pickAccountWindow：autoclaw-cn 取「本轮消耗」窗口", () => {
+  const account = {
+    provider: "autoclaw-cn",
+    windows: [
+      { name: "每日签到", used: 0, remaining: 100, display: "今日已签 ✓ +200" },
+      { name: "积分余额", used: 0, remaining: 100, unit: "积分", balance: 900, spent: 100 },
+      { name: "本轮消耗", used: 10, remaining: 90, amount: 100, limit: 1000, display: "100 / 1,000 积分 · 今日 -100 · 今日 +500" },
+      { name: "活动积分", used: 0, remaining: 100, display: "剩 1,500（2 个活动） · 已领 2,000 · 过期 0（近期）" },
+    ],
+  };
+  const w = pickAccountWindow(account);
+  assert.equal(w.limit, 1000);
+  assert.equal(w.used, 100);
+});
+
+test("autoclaw-cn：积分余额 / 活动积分 / 每日签到以原文拼进账号行 note", () => {
+  const board = buildQuotaBoard({
+    data: [
+      {
+        provider: "autoclaw-cn",
+        name: "AutoClaw 国内 (Zhipu)",
+        alias: "账号A",
+        user: "user-1",
+        windows: [
+          { name: "每日签到", used: 0, remaining: 100, display: "今日已签 ✓ +200" },
+          { name: "积分余额", used: 0, remaining: 100, unit: "积分", balance: 900, spent: 100 },
+          { name: "本轮消耗", used: 10, remaining: 90, amount: 100, limit: 1000, display: "100 / 1,000 积分 · 今日 -100 · 今日 +500" },
+          { name: "活动积分", used: 0, remaining: 100, display: "剩 1,500（2 个活动） · 已领 2,000 · 过期 0（近期）" },
+        ],
+      },
+    ],
+  });
+  const row = board.providers[0].accounts[0];
+  // 数值列正常
+  assert.equal(row.limit, 1000);
+  assert.equal(row.used, 100);
+  // 附加信息：积分余额取「balance + unit」（它没有 display），其余取 display；顺序与网关一致
+  assert.equal(row.note, "积分余额：900 积分 · 每日签到：今日已签 ✓ +200 · 活动积分：剩 1,500（2 个活动） · 已领 2,000 · 过期 0（近期）");
+});
+
+test("autoclaw-cn：缺「本轮消耗」窗口时数值为 null，仍显示附加原文", () => {
+  const board = buildQuotaBoard({
+    data: [
+      {
+        provider: "autoclaw-cn",
+        alias: "账号A",
+        user: "user-1",
+        balance: "1,000 积分",
+        windows: [
+          { name: "每日签到", used: 0, remaining: 100, display: "今日已签 ✓ +200" },
+          { name: "积分余额", used: 0, remaining: 100, unit: "积分", balance: 1000, spent: 0 },
+        ],
+      },
+    ],
+  });
+  const p = board.providers[0];
+  const row = p.accounts[0];
+  // 「不知道」不写成 0
+  assert.equal(row.limit, null);
+  assert.equal(row.used, null);
+  assert.equal(row.pct, null);
+  assert.equal(p.limit, 0);
+  assert.equal(p.unresolvable, 1);
+  // 兜底原文 = 附加信息 + 账号 balance 文字
+  assert.equal(row.note, "积分余额：1000 积分 · 每日签到：今日已签 ✓ +200 · 余额 1,000 积分");
+});
+
+test("dumate：Points 窗口缺 limit 时返回 null，保留网关原文", () => {
+  const account = { provider: "dumate", windows: [{ name: "Points", used: 100, display: "no points left" }] };
+  assert.equal(pickAccountWindow(account), null);
+  const board = buildQuotaBoard({ data: [account] });
+  assert.equal(board.providers[0].accounts[0].note, "no points left");
+  assert.equal(board.providers[0].unresolvable, 1);
+});
+
 test("pickAccountWindow：无匹配窗口返回 null", () => {
   assert.equal(pickAccountWindow({ provider: "unknown-p", windows: [] }), null);
   assert.equal(pickAccountWindow({ provider: "trae-cn", windows: [{ name: "别的", limit: 100 }] }), null);

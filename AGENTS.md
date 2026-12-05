@@ -215,6 +215,8 @@ for a in [x for x in d if x['provider']==p][:2]:
 | `codearts` | `总积分` 窗口（已含基础+赠送，**不叠加**另外两个窗口） |
 | `qwenwork` | 从 `balance` 文字解析：总量 = monthly + long-term，已用 = 总量 − 剩余 |
 | `qoder-team` | `Total credits` 窗口（已含 `Credits` + `Add-on credits`，**不叠加**；缺 `Total` 时回退 `Credits`；窗口缺 `limit` 时显示网关原文、不计入汇总） |
+| `dumate` | `Points` 窗口；没有 `amount`，已用 = `limit × used%`；窗口的 `remaining` 是占位值，**不要用** |
+| `autoclaw-cn` | `本轮消耗` 窗口（`limit` / `amount`）；没有「总额度」概念，`积分余额` / `每日签到` / `活动积分` 只以原文拼进账号行；缺 `本轮消耗` 时显示 `—`、不计入汇总 |
 
 ### 第 3 步：加单测
 
