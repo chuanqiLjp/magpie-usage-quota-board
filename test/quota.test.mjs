@@ -177,7 +177,7 @@ test("autoclaw-cn：当天没用过（网关不给「本轮消耗」）时，积
         provider: "autoclaw-cn",
         alias: "账号A",
         user: "user-1",
-        balance: "9,978 积分",
+        balance: "4,321 积分",
         windows: [
           { name: "每日签到", used: 0, remaining: 100, display: "今日已签 ✓ +200" },
           // 该窗口的 used / remaining 是占位值（恒 0 / 100），只能用 balance / spent
@@ -213,7 +213,7 @@ test("autoclaw-cn：两种口径都取不到时仍为 null（不把不知道写�
     provider: "autoclaw-cn",
     alias: "账号A",
     user: "user-1",
-    balance: "9,978 积分",
+    balance: "4,321 积分",
     windows: [
       { name: "每日签到", used: 0, remaining: 100, display: "今日已签 ✓ +200" },
       { name: "活动积分", used: 0, remaining: 100, display: "剩 1,800（2 个活动）" },
@@ -226,7 +226,7 @@ test("autoclaw-cn：两种口径都取不到时仍为 null（不把不知道写�
   assert.equal(row.used, null);
   assert.equal(row.pct, null);
   assert.equal(board.providers[0].unresolvable, 1);
-  assert.ok(row.note.includes("余额 9,978 积分"));
+  assert.ok(row.note.includes("余额 4,321 积分"));
 
   // 有窗口但 spent 缺失：主口径不可用，又没有「本轮消耗」可兜底
   const noSpent = { provider: "autoclaw-cn", windows: [{ name: "积分余额", unit: "积分", balance: 4321 }] };
