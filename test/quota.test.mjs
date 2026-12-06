@@ -126,19 +126,22 @@ test("pickAccountWindow：dumate 取 Points 窗口，已用按 limit × used% �
   assert.equal(board.providers[0].limit, 1500);
 });
 
-test("pickAccountWindow：autoclaw-cn 取「本轮消耗」窗口", () => {
+test("pickAccountWindow：autoclaw-cn 以「积分余额」为主口径", () => {
+  // 主口径：积分余额（总量 = balance + spent，已用 = spent）。
+  // 这里故意让「本轮消耗」给出不同的数字，用来证明优先取的是积分余额。
   const account = {
     provider: "autoclaw-cn",
     windows: [
       { name: "每日签到", used: 0, remaining: 100, display: "今日已签 ✓ +200" },
       { name: "积分余额", used: 0, remaining: 100, unit: "积分", balance: 900, spent: 100 },
-      { name: "本轮消耗", used: 10, remaining: 90, amount: 100, limit: 1000, display: "100 / 1,000 积分 · 今日 -100 · 今日 +500" },
+      { name: "本轮消耗", used: 10, remaining: 90, amount: 500, limit: 5000, display: "500 / 5,000 积分 · 今日 -500 · 今日 +500" },
       { name: "活动积分", used: 0, remaining: 100, display: "剩 1,500（2 个活动） · 已领 2,000 · 过期 0（近期）" },
     ],
   };
   const w = pickAccountWindow(account);
   assert.equal(w.limit, 1000);
   assert.equal(w.used, 100);
+  assert.equal(w.unit, "积分");
 });
 
 test("autoclaw-cn：积分余额 / 活动积分 / 每日签到以原文拼进账号行 note", () => {
@@ -166,31 +169,98 @@ test("autoclaw-cn：积分余额 / 活动积分 / 每日签到以原文拼进账
   assert.equal(row.note, "积分余额：900 积分 · 每日签到：今日已签 ✓ +200 · 活动积分：剩 1,500（2 个活动） · 已领 2,000 · 过期 0（近期）");
 });
 
-test("autoclaw-cn：缺「本轮消耗」窗口时数值为 null，仍显示附加原文", () => {
+test("autoclaw-cn：当天没用过（网关不给「本轮消耗」）时，积分余额照常出数", () => {
+  // 主口径是「积分余额」，所以缺「本轮消耗」不影响出数——这正是本 bug 的修复点
   const board = buildQuotaBoard({
     data: [
       {
         provider: "autoclaw-cn",
         alias: "账号A",
         user: "user-1",
-        balance: "1,000 积分",
+        balance: "9,978 积分",
         windows: [
           { name: "每日签到", used: 0, remaining: 100, display: "今日已签 ✓ +200" },
-          { name: "积分余额", used: 0, remaining: 100, unit: "积分", balance: 1000, spent: 0 },
+          // 该窗口的 used / remaining 是占位值（恒 0 / 100），只能用 balance / spent
+          { name: "积分余额", used: 0, remaining: 100, unit: "积分", balance: 4321, spent: 0 },
         ],
       },
     ],
   });
   const p = board.providers[0];
   const row = p.accounts[0];
-  // 「不知道」不写成 0
+  assert.equal(row.limit, 4321);
+  assert.equal(row.used, 0);
+  assert.equal(row.remaining, 4321);
+  assert.equal(row.pct, 0);
+  assert.equal(p.count, 1);
+  assert.equal(p.unresolvable, 0);
+  // 回退成功时不再追加「· 余额 …」，note 只有三项附加信息
+  assert.equal(row.note, "积分余额：4321 积分 · 每日签到：今日已签 ✓ +200");
+});
+
+test("autoclaw-cn：积分余额的 used / remaining 占位值不得当成已用与未使用", () => {
+  const account = {
+    provider: "autoclaw-cn",
+    windows: [{ name: "积分余额", used: 0, remaining: 100, unit: "积分", balance: 900, spent: 100 }],
+  };
+  const w = pickAccountWindow(account);
+  assert.equal(w.limit, 1000);
+  assert.equal(w.used, 100);
+});
+
+test("autoclaw-cn：两种口径都取不到时仍为 null（不把不知道写成 0）", () => {
+  const noBalance = {
+    provider: "autoclaw-cn",
+    alias: "账号A",
+    user: "user-1",
+    balance: "9,978 积分",
+    windows: [
+      { name: "每日签到", used: 0, remaining: 100, display: "今日已签 ✓ +200" },
+      { name: "活动积分", used: 0, remaining: 100, display: "剩 1,800（2 个活动）" },
+    ],
+  };
+  assert.equal(pickAccountWindow(noBalance), null);
+  const board = buildQuotaBoard({ data: [noBalance] });
+  const row = board.providers[0].accounts[0];
   assert.equal(row.limit, null);
   assert.equal(row.used, null);
   assert.equal(row.pct, null);
-  assert.equal(p.limit, 0);
-  assert.equal(p.unresolvable, 1);
-  // 兜底原文 = 附加信息 + 账号 balance 文字
-  assert.equal(row.note, "积分余额：1000 积分 · 每日签到：今日已签 ✓ +200 · 余额 1,000 积分");
+  assert.equal(board.providers[0].unresolvable, 1);
+  assert.ok(row.note.includes("余额 9,978 积分"));
+
+  // 有窗口但 spent 缺失：主口径不可用，又没有「本轮消耗」可兜底
+  const noSpent = { provider: "autoclaw-cn", windows: [{ name: "积分余额", unit: "积分", balance: 4321 }] };
+  assert.equal(pickAccountWindow(noSpent), null);
+
+  // 只有「本轮消耗」、没有积分余额：走兜底
+  const onlyRound = { provider: "autoclaw-cn", windows: [{ name: "本轮消耗", amount: 500, limit: 5000 }] };
+  assert.deepEqual(pickAccountWindow(onlyRound), { used: 500, limit: 5000, unit: "credits", resetsAt: "" });
+});
+
+test("autoclaw-cn：主口径与兜底以账号为单位——有积分余额的用主口径，只有本轮消耗的走兜底", () => {
+  const board = buildQuotaBoard({
+    data: [
+      {
+        provider: "autoclaw-cn",
+        alias: "账号A",
+        user: "user-1",
+        windows: [{ name: "积分余额", used: 0, remaining: 100, unit: "积分", balance: 900, spent: 100 }],
+      },
+      {
+        provider: "autoclaw-cn",
+        alias: "账号B",
+        user: "user-2",
+        windows: [{ name: "本轮消耗", used: 5, remaining: 95, amount: 50, limit: 950 }],
+      },
+    ],
+  });
+  const p = board.providers[0];
+  // 账号A 走主口径 1000 / 100；账号B 走兜底 950 / 50
+  assert.equal(p.count, 2);
+  assert.equal(p.unresolvable, 0);
+  assert.equal(p.limit, 1950);
+  assert.equal(p.used, 150);
+  assert.equal(p.remaining, 1800);
 });
 
 test("dumate：Points 窗口缺 limit 时返回 null，保留网关原文", () => {
